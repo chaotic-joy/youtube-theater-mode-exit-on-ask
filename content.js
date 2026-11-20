@@ -33,16 +33,29 @@ document.addEventListener(
 );
 
 // 4. Once the Ask panel renders its suggestion chips, click "Summarize the
-// video". The panel takes a moment to appear, so poll for it briefly.
-function clickSummarizeChipWhenReady(attemptsLeft = 20) {
-  const chip = Array.from(document.querySelectorAll('.ytwYouChatChipsDataChip')).find(
-    (el) => el.textContent.trim() === 'Summarize the video'
-  );
+// video". Matched by visible text, not class name, so a YouTube class rename
+// can't break it. The panel loads lazily, so poll for up to ~10s.
+const CHIP_TEXT = 'Summarize the video';
+
+function findSummarizeChip() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeValue.trim() !== CHIP_TEXT) continue;
+    // Require a clickable, visible ancestor: skips an earlier "Summarize the
+    // video" message already sitting in the chat history.
+    const target = node.parentElement.closest('button, [role="button"], a');
+    if (target?.checkVisibility()) return target;
+  }
+  return null;
+}
+
+function clickSummarizeChipWhenReady(attemptsLeft = 40) {
+  const chip = findSummarizeChip();
   if (chip) {
     chip.click();
     return;
   }
   if (attemptsLeft > 0) {
-    setTimeout(() => clickSummarizeChipWhenReady(attemptsLeft - 1), 150);
+    setTimeout(() => clickSummarizeChipWhenReady(attemptsLeft - 1), 250);
   }
 }
